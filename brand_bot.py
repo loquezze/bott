@@ -5,13 +5,14 @@ import os
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
 from aiogram.types import Message
-from anthropic import AsyncAnthropic
+from google import genai
+from google.genai import types
 
 TOKEN = os.environ["BOT_TOKEN"]
-MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-5")
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 DB_PATH = "brands.json"
 
-client = AsyncAnthropic()  # читает ANTHROPIC_API_KEY из окружения
+client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])  # читает ANTHROPIC_API_KEY из окружения
 dp = Dispatcher()
 
 
@@ -57,14 +58,16 @@ def violations(text: str, ban: list[str]) -> list[str]:
 
 
 async def ask(system: str, brief: str, extra: str = "") -> str:
-    msg = await client.messages.create(
+    response = await client.aio.models.generate_content(
         model=MODEL,
-        max_tokens=1500,
-        system=system,
-        messages=[{"role": "user", "content": brief + extra}],
+        contents=brief + extra,
+        config=types.GenerateContentConfig(
+            system_instruction=system,
+            max_output_tokens=1500,
+        ),
     )
-    return "".join(b.text for b in msg.content if b.type == "text").strip()
 
+    return (response.text or "").strip()
 
 async def generate(p: dict, brief: str) -> str:
     system = system_prompt(p)
